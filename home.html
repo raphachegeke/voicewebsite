@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice AI Demo</title>
+<style>
+  :root {
+    --bg: #020617;
+    --card: #0f172a;
+    --accent: #38bdf8;
+    --muted: #94a3b8;
+  }
+  *{box-sizing:border-box;font-family:system-ui,sans-serif;}
+  body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#020617,#000);display:grid;place-items:center;color:white;padding:16px;}
+  .box{width:100%;max-width:450px;background:var(--card);padding:20px;border-radius:16px;box-shadow:0 20px 40px rgba(0,0,0,.5);display:grid;gap:12px;}
+  h1{text-align:center;font-size:1.2rem;margin:0;}
+  textarea{width:100%;min-height:100px;padding:12px;border-radius:10px;border:none;resize:vertical;font-size:0.95rem;}
+  label{font-size:0.75rem;color:var(--muted);}
+  select,input[type="range"]{width:100%;}
+  .controls{display:grid;gap:10px;}
+  button{padding:12px;border-radius:10px;border:none;font-weight:600;background:var(--accent);color:#020617;cursor:pointer;transition:transform .1s ease;}
+  button:active{transform:scale(.98);}
+  .status{text-align:center;font-size:0.8rem;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<div class="box">
+  <h1>🎤 Voice AI Demo</h1>
+  
+  <textarea id="text" placeholder="Type text or use voice…"></textarea>
+  
+  <div class="controls">
+    <div>
+      <label>Voice</label>
+      <select id="voiceSelect"></select>
+    </div>
+    <div>
+      <label>Rate</label>
+      <input type="range" id="rate" min="0.7" max="1.2" step="0.05" value="1">
+    </div>
+    <div>
+      <label>Pitch</label>
+      <input type="range" id="pitch" min="0.7" max="1.1" step="0.05" value="0.95">
+    </div>
+  </div>
+
+  <button id="speakBtn">🔊 Speak</button>
+  <button id="listenBtn">🎙️ Listen</button>
+  
+  <div class="status" id="status">Idle</div>
+</div>
+
+<script>
+  // ==== TTS Setup ====
+  const voiceSelect = document.getElementById("voiceSelect");
+  const statusEl = document.getElementById("status");
+  
+  function loadVoices(){
+    const voices = speechSynthesis.getVoices();
+    voiceSelect.innerHTML = "";
+    voices.forEach((v,i)=>{
+      const option = document.createElement("option");
+      option.value=i;
+      option.textContent = `${v.name} (${v.lang})`;
+      voiceSelect.appendChild(option);
+    });
+  }
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+
+  function speak(text=null){
+    const msg = new SpeechSynthesisUtterance(text || document.getElementById("text").value);
+    if(!msg.text) return;
+
+    const voices = speechSynthesis.getVoices();
+    msg.voice = voices[voiceSelect.value];
+    msg.rate = parseFloat(document.getElementById("rate").value);
+    msg.pitch = parseFloat(document.getElementById("pitch").value);
+
+    msg.onstart = ()=>statusEl.textContent="Speaking…";
+    msg.onend = ()=>statusEl.textContent="Idle";
+
+    speechSynthesis.cancel();
+    speechSynthesis.speak(msg);
+  }
+
+  document.getElementById("speakBtn").onclick = ()=>speak();
+
+  // ==== STT / SST Setup ====
+  const listenBtn = document.getElementById("listenBtn");
+  let recognition;
+  if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.continuous=false;
+    recognition.interimResults=false;
+    recognition.lang='en-US';
+
+    recognition.onstart = ()=>statusEl.textContent="Listening…";
+    recognition.onend = ()=>statusEl.textContent="Idle";
+
+    recognition.onresult = (event)=>{
+      const transcript = event.results[0][0].transcript;
+      document.getElementById("text").value = transcript;
+      speak(transcript); // auto read back
+    };
+
+    listenBtn.onclick = ()=>recognition.start();
+  } else {
+    listenBtn.disabled=true;
+    listenBtn.textContent="STT Not Supported";
+  }
+</script>
+
+</body>
+</html>

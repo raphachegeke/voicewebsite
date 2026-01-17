@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice AI Wake Word</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#020617;color:white;display:grid;place-items:center;height:100vh;padding:16px;}
+  .box{width:100%;max-width:450px;background:#0f172a;padding:20px;border-radius:16px;display:grid;gap:12px;}
+  textarea{width:100%;min-height:100px;padding:12px;border-radius:10px;border:none;font-size:0.95rem;}
+  button{padding:12px;border-radius:10px;border:none;font-weight:600;background:#38bdf8;color:#020617;cursor:pointer;}
+  .status{text-align:center;font-size:0.85rem;color:#94a3b8;}
+</style>
+</head>
+<body>
+
+<div class="box">
+  <h2>🎤 Wake Word Demo</h2>
+  <textarea id="text" placeholder="Your text will appear here…"></textarea>
+  <button id="startBtn">Start Wake Word Listening</button>
+  <div class="status" id="status">Idle</div>
+</div>
+
+<script>
+const textEl = document.getElementById("text");
+const statusEl = document.getElementById("status");
+const startBtn = document.getElementById("startBtn");
+
+let recognition;
+let isActive=false;
+const WAKE_WORD = "hey leon";
+
+if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.continuous=false; // simulate continuous with repeat
+  recognition.interimResults=false;
+  recognition.lang='en-US';
+
+  recognition.onstart = ()=>statusEl.textContent="Listening…";
+  recognition.onend = ()=>{
+    statusEl.textContent="Idle";
+    if(!isActive) return; 
+    recognition.start(); // auto-restart
+  }
+
+  recognition.onresult = (event)=>{
+    const transcript = event.results[0][0].transcript.toLowerCase();
+    if(transcript.includes(WAKE_WORD)){
+      statusEl.textContent="Wake Word Detected!";
+      speak("Yes, I am listening"); // TTS feedback
+      // now allow user input
+      isActive=true;
+    } else if(isActive){
+      // Treat as normal command
+      textEl.value = transcript;
+      speak(transcript); // auto read
+    }
+  }
+
+  startBtn.onclick = ()=>{
+    isActive=true;
+    recognition.start();
+    startBtn.disabled=true;
+    startBtn.textContent="Listening…";
+  }
+} else {
+  startBtn.disabled=true;
+  startBtn.textContent="STT Not Supported";
+}
+
+// ==== TTS function ====
+function speak(text){
+  if(!text) return;
+  const msg = new SpeechSynthesisUtterance(text);
+  msg.rate=1; msg.pitch=0.95;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(msg);
+}
+</script>
+
+</body>
+</html>
